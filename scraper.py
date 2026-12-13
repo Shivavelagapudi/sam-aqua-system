@@ -8,7 +8,9 @@ from bs4 import BeautifulSoup
 from curl_cffi import requests
 
 def get_live_market_data():
-    target_url = "https://abgains.com/index.php?route=all-route"
+    # The price table lives on the "Price Trends" page, which needs page=custom.
+    # Without it the site serves its listings home page, which has no price table.
+    target_url = "https://abgains.com/index.php?page=custom&route=all-route"
     encoded_url = urllib.parse.quote(target_url)
 
     steps_from_30 = {
@@ -23,7 +25,7 @@ def get_live_market_data():
     # Multi-layered attack: TLS Impersonation + API Proxies + Caches
     sources = [
         {"name": "Direct TLS Chrome Spoof", "url": target_url, "type": "direct"},
-        {"name": "CodeTabs Proxy", "url": f"https://api.codetabs.com/v1/proxy/?quest={target_url}", "type": "proxy"},
+        {"name": "CodeTabs Proxy", "url": f"https://api.codetabs.com/v1/proxy/?quest={encoded_url}", "type": "proxy"},
         {"name": "AllOrigins API", "url": f"https://api.allorigins.win/get?url={encoded_url}", "type": "json_proxy"},
         {"name": "Google Cache", "url": f"http://webcache.googleusercontent.com/search?q=cache:{target_url}", "type": "direct"}
     ]
@@ -48,8 +50,9 @@ def get_live_market_data():
 
                 soup = BeautifulSoup(html_content, 'html.parser')
                 
-                # Deep Scan extraction logic
-                all_rows = soup.find_all('tr')
+                # Deep Scan extraction logic (Vannamei table first, whole page as fallback)
+                scope = soup.find(id='vannamei') or soup
+                all_rows = scope.find_all('tr')
                 for row in all_rows:
                     cells = [c.get_text(strip=True).lower() for c in row.find_all(['td', 'th'])]
                     
